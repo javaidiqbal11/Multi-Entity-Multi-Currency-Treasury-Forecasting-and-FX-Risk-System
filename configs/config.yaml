@@ -1,0 +1,145 @@
+# ============================================================================
+# Treasury Forecasting & FX Risk System — Master Configuration
+# ============================================================================
+
+project:
+  name: "Treasury Forecasting & FX Risk System"
+  version: "1.0.0"
+
+# --- Entity Definitions ---
+entities:
+  - id: "entity_us"
+    name: "US Operations"
+    base_currency: "USD"
+    currencies: ["USD", "EUR", "GBP"]
+    daily_inflow_base: 1200000
+    daily_outflow_base: 950000
+
+  - id: "entity_eu"
+    name: "EU Operations"
+    base_currency: "EUR"
+    currencies: ["EUR", "USD", "GBP"]
+    daily_inflow_base: 900000
+    daily_outflow_base: 720000
+
+  - id: "entity_uk"
+    name: "UK Operations"
+    base_currency: "GBP"
+    currencies: ["GBP", "USD", "EUR"]
+    daily_inflow_base: 600000
+    daily_outflow_base: 480000
+
+  - id: "entity_jp"
+    name: "Japan Operations"
+    base_currency: "JPY"
+    currencies: ["JPY", "USD"]
+    daily_inflow_base: 120000000
+    daily_outflow_base: 96000000
+
+  - id: "entity_in"
+    name: "India Operations"
+    base_currency: "INR"
+    currencies: ["INR", "USD"]
+    daily_inflow_base: 80000000
+    daily_outflow_base: 65000000
+
+# --- FX Configuration ---
+fx:
+  base_currency: "USD"
+  pairs:
+    EURUSD: { mu: 1.08, sigma: 0.006, theta: 0.03 }
+    GBPUSD: { mu: 1.27, sigma: 0.007, theta: 0.03 }
+    USDJPY: { mu: 150.0, sigma: 0.80, theta: 0.02 }
+    USDINR: { mu: 83.5, sigma: 0.35, theta: 0.02 }
+
+# --- Forecasting ---
+forecasting:
+  horizon: 30
+  history_days: 1095        # ~3 years
+  confidence_levels: [0.80, 0.95]
+
+# --- Feature Engineering ---
+features:
+  lag_periods: [1, 2, 3, 5, 7, 14, 21, 30]
+  rolling_windows: [7, 14, 30, 60]
+  fourier_periods: [5, 21, 63, 252]  # weekly, monthly, quarterly, yearly
+  fourier_order: 3
+
+# --- Model Hyperparameters ---
+models:
+  default: "lightgbm"
+  candidates: ["arima", "ets", "xgboost", "lightgbm", "prophet"]
+
+  xgboost:
+    n_estimators: 500
+    max_depth: 6
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_weight: 5
+    reg_alpha: 0.1
+    reg_lambda: 1.0
+
+  lightgbm:
+    n_estimators: 500
+    max_depth: 6
+    learning_rate: 0.05
+    num_leaves: 31
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_samples: 20
+    reg_alpha: 0.1
+    reg_lambda: 1.0
+
+  arima:
+    order: [2, 1, 2]
+    seasonal_order: [1, 1, 1, 5]
+
+  ets:
+    seasonal_periods: 5
+    trend: "add"
+    seasonal: "add"
+
+  prophet:
+    yearly_seasonality: true
+    weekly_seasonality: true
+    changepoint_prior_scale: 0.05
+
+# --- Backtesting ---
+backtesting:
+  n_splits: 5
+  test_size: 30            # days
+  gap: 0
+  strategy: "expanding"    # "expanding" or "rolling"
+  min_train_size: 365
+
+# --- Risk ---
+risk:
+  var_confidence: 0.95
+  scenarios:
+    - name: "USD Strengthening"
+      shocks: { EURUSD: -0.05, GBPUSD: -0.05, USDJPY: 5.0, USDINR: 3.0 }
+    - name: "EUR Crisis"
+      shocks: { EURUSD: -0.15, GBPUSD: -0.03, USDJPY: 8.0, USDINR: 1.0 }
+    - name: "EM Selloff"
+      shocks: { EURUSD: -0.02, GBPUSD: -0.02, USDJPY: 3.0, USDINR: 12.0 }
+
+# --- Monitoring ---
+monitoring:
+  psi_threshold: 0.20
+  performance_degradation_pct: 0.15
+  retrain_trigger_days: 30
+
+# --- API ---
+api:
+  host: "0.0.0.0"
+  port: 8000
+
+# --- Paths ---
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  models: "artifacts/models"
+  predictions: "artifacts/predictions"
+  reports: "artifacts/reports"
+  logs: "logs"
